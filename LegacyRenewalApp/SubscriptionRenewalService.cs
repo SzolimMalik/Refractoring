@@ -12,6 +12,7 @@ namespace LegacyRenewalApp
             bool includePremiumSupport,
             bool useLoyaltyPoints)
         {
+            //Errors
             if (customerId <= 0)
             {
                 throw new ArgumentException("Customer id must be positive");
@@ -47,56 +48,18 @@ namespace LegacyRenewalApp
             }
 
             decimal baseAmount = (plan.MonthlyPricePerSeat * seatCount * 12m) + plan.SetupFee;
-            decimal discountAmount = 0m;
-            string notes = string.Empty;
+            //decimal discountAmount = 0m;
+            //string notes = string.Empty;
+            
+            IDiscountStrategy customeRtypeDisc = new CustomerDecisionMaker().GetCustomerStrategy(customer.Segment, plan.IsEducationEligible);
+            IDiscountStrategy loyalDisc = new CustomerLoyalDisc().GetCustomerStrategy(customer.YearsWithCompany);
+            PaymentStrategy payfee = new PFeeCalc().GetPaymentStrategy(normalizedPaymentMethod);
+            SupportFeeType supfee = new 
+            CalcCustomerRenewal newRenewal = new CalcCustomerRenewal(customeRtypeDisc, loyalDisc, payfee);
+            decimal discountAmount = loyalDisc.calcDisc(customeRtypeDisc.calcDisc(baseAmount));
+            string notes = customeRtypeDisc.getName() + loyalDisc.getName();
 
-            if (customer.Segment == "Silver")
-            {
-                discountAmount += baseAmount * 0.05m;
-                notes += "silver discount; ";
-            }
-            else if (customer.Segment == "Gold")
-            {
-                discountAmount += baseAmount * 0.10m;
-                notes += "gold discount; ";
-            }
-            else if (customer.Segment == "Platinum")
-            {
-                discountAmount += baseAmount * 0.15m;
-                notes += "platinum discount; ";
-            }
-            else if (customer.Segment == "Education" && plan.IsEducationEligible)
-            {
-                discountAmount += baseAmount * 0.20m;
-                notes += "education discount; ";
-            }
-
-            if (customer.YearsWithCompany >= 5)
-            {
-                discountAmount += baseAmount * 0.07m;
-                notes += "long-term loyalty discount; ";
-            }
-            else if (customer.YearsWithCompany >= 2)
-            {
-                discountAmount += baseAmount * 0.03m;
-                notes += "basic loyalty discount; ";
-            }
-
-            if (seatCount >= 50)
-            {
-                discountAmount += baseAmount * 0.12m;
-                notes += "large team discount; ";
-            }
-            else if (seatCount >= 20)
-            {
-                discountAmount += baseAmount * 0.08m;
-                notes += "medium team discount; ";
-            }
-            else if (seatCount >= 10)
-            {
-                discountAmount += baseAmount * 0.04m;
-                notes += "small team discount; ";
-            }
+            
 
             if (useLoyaltyPoints && customer.LoyaltyPoints > 0)
             {
@@ -113,49 +76,10 @@ namespace LegacyRenewalApp
             }
 
             decimal supportFee = 0m;
-            if (includePremiumSupport)
-            {
-                if (normalizedPlanCode == "START")
-                {
-                    supportFee = 250m;
-                }
-                else if (normalizedPlanCode == "PRO")
-                {
-                    supportFee = 400m;
-                }
-                else if (normalizedPlanCode == "ENTERPRISE")
-                {
-                    supportFee = 700m;
-                }
-
-                notes += "premium support included; ";
-            }
-
-            decimal paymentFee = 0m;
-            if (normalizedPaymentMethod == "CARD")
-            {
-                paymentFee = (subtotalAfterDiscount + supportFee) * 0.02m;
-                notes += "card payment fee; ";
-            }
-            else if (normalizedPaymentMethod == "BANK_TRANSFER")
-            {
-                paymentFee = (subtotalAfterDiscount + supportFee) * 0.01m;
-                notes += "bank transfer fee; ";
-            }
-            else if (normalizedPaymentMethod == "PAYPAL")
-            {
-                paymentFee = (subtotalAfterDiscount + supportFee) * 0.035m;
-                notes += "paypal fee; ";
-            }
-            else if (normalizedPaymentMethod == "INVOICE")
-            {
-                paymentFee = 0m;
-                notes += "invoice payment; ";
-            }
-            else
-            {
-                throw new ArgumentException("Unsupported payment method");
-            }
+            
+            
+            decimal paymentFee = payfee.getPaymentFee(subtotalAfterDiscount, supportFee);
+            
 
             decimal taxRate = 0.20m;
             if (customer.Country == "Poland")
