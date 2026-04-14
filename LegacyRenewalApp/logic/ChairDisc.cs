@@ -1,21 +1,26 @@
 using System;
 
-public class ChairDisc
+public class ChairDisc : DecisionMaker
 {
-    public IDiscountStrategy GetPaymentStrategy(int seatCount)
+    IDiscountStrategy strat;
+    public ChairDisc(int seatCount)
     {
         if (seatCount >= 50)
             {
-                return new LargeSeatDiscount();
+                strat = new LargeSeatDiscount();
             }
             else if (seatCount >= 20)
             {
-                return new MedSeatDiscount();
+                strat = new MedSeatDiscount();
             }
             else if (seatCount >= 10)
             {
-                return new SmallSeatDiscount();
+                strat = new SmallSeatDiscount();
             }
-            return new NoDiscount();
+            strat = new NoDiscount();
+    }
+    public IDiscountStrategy MakeDecision()
+    {
+        return strat;
     }
 }

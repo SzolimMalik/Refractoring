@@ -2,24 +2,30 @@ using System;
 
 public class GetSupFeee
 {
-    public SupportFeeType GetPaymentStrategy(bool includePremiumSupport)
+    string notes = "";
+    public SupportFeeType GetPaymentStrategy(bool includePremiumSupport, string code)
     {
         if (includePremiumSupport)
             {
-                if (normalizedPlanCode == "START")
+                if (code == "START")
                 {
-                    supportFee = 250m;
+                    return new START();
                 }
-                else if (normalizedPlanCode == "PRO")
+                else if (code == "PRO")
                 {
-                    supportFee = 400m;
+                    return new PRO();
                 }
-                else if (normalizedPlanCode == "ENTERPRISE")
+                else if (code == "ENTERPRISE")
                 {
-                    supportFee = 700m;
+                    return new ENTERPRISE();
                 }
 
                 notes += "premium support included; ";
-            }       
+            }   
+            return new DEFAULT();    
+    }
+    public string getNotes()
+    {
+        return notes;
     }
 }

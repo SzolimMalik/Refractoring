@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace LegacyRenewalApp
 {
@@ -36,78 +37,33 @@ namespace LegacyRenewalApp
             string normalizedPlanCode = planCode.Trim().ToUpperInvariant();
             string normalizedPaymentMethod = paymentMethod.Trim().ToUpperInvariant();
 
-            var customerRepository = new CustomerRepository();
-            var planRepository = new SubscriptionPlanRepository();
+            RepoClass customerRepository = new RepoClass(new CustomerRepository());
+            RepoClass planRepository = new RepoClass(new SubscriptionPlanRepository());
 
-            var customer = customerRepository.GetById(customerId);
-            var plan = planRepository.GetByCode(normalizedPlanCode);
+            Customer customer = (Customer)customerRepository.GetItem(customerId.ToString());
+            SubscriptionPlan plan = (SubscriptionPlan)planRepository.GetItem(normalizedPlanCode);
 
             if (!customer.IsActive)
             {
                 throw new InvalidOperationException("Inactive customers cannot renew subscriptions");
             }
 
-            decimal baseAmount = (plan.MonthlyPricePerSeat * seatCount * 12m) + plan.SetupFee;
-            //decimal discountAmount = 0m;
-            //string notes = string.Empty;
-            
-            IDiscountStrategy customeRtypeDisc = new CustomerDecisionMaker().GetCustomerStrategy(customer.Segment, plan.IsEducationEligible);
-            IDiscountStrategy loyalDisc = new CustomerLoyalDisc().GetCustomerStrategy(customer.YearsWithCompany);
+            decimal baseAmount = (plan.MonthlyPricePerSeat * seatCount * 12m) + plan.SetupFee;           
+            DecisionMaker customeRtypeDisc = new CustomerDecisionMaker(customer.Segment, plan.IsEducationEligible);
+            DecisionMaker loyalDisc = new CustomerLoyalDisc(customer.YearsWithCompany);
+            DecisionMaker teamDisc = new ChairDisc(seatCount);
+            List<DecisionMaker> strategies = new List<DecisionMaker>(){customeRtypeDisc, loyalDisc, teamDisc};
             PaymentStrategy payfee = new PFeeCalc().GetPaymentStrategy(normalizedPaymentMethod);
-            SupportFeeType supfee = new 
-            CalcCustomerRenewal newRenewal = new CalcCustomerRenewal(customeRtypeDisc, loyalDisc, payfee);
-            decimal discountAmount = loyalDisc.calcDisc(customeRtypeDisc.calcDisc(baseAmount));
-            string notes = customeRtypeDisc.getName() + loyalDisc.getName();
+            SupportFeeType supportFeeT = new GetSupFeee().GetPaymentStrategy(includePremiumSupport, normalizedPlanCode);
+            TaxesLogic tax = new TaxesLogic(customer.Country);
+            InvoiceCalculator newRenewal = new CalcCustomerRenewal(strategies, payfee, baseAmount, supportFeeT, tax, customer.LoyaltyPoints, useLoyaltyPoints);
 
-            
-
-            if (useLoyaltyPoints && customer.LoyaltyPoints > 0)
-            {
-                int pointsToUse = customer.LoyaltyPoints > 200 ? 200 : customer.LoyaltyPoints;
-                discountAmount += pointsToUse;
-                notes += $"loyalty points used: {pointsToUse}; ";
-            }
-
-            decimal subtotalAfterDiscount = baseAmount - discountAmount;
-            if (subtotalAfterDiscount < 300m)
-            {
-                subtotalAfterDiscount = 300m;
-                notes += "minimum discounted subtotal applied; ";
-            }
-
-            decimal supportFee = 0m;
-            
-            
-            decimal paymentFee = payfee.getPaymentFee(subtotalAfterDiscount, supportFee);
-            
-
-            decimal taxRate = 0.20m;
-            if (customer.Country == "Poland")
-            {
-                taxRate = 0.23m;
-            }
-            else if (customer.Country == "Germany")
-            {
-                taxRate = 0.19m;
-            }
-            else if (customer.Country == "Czech Republic")
-            {
-                taxRate = 0.21m;
-            }
-            else if (customer.Country == "Norway")
-            {
-                taxRate = 0.25m;
-            }
-
-            decimal taxBase = subtotalAfterDiscount + supportFee + paymentFee;
-            decimal taxAmount = taxBase * taxRate;
-            decimal finalAmount = taxBase + taxAmount;
-
-            if (finalAmount < 500m)
-            {
-                finalAmount = 500m;
-                notes += "minimum invoice amount applied; ";
-            }
+            decimal finalAmount = newRenewal.getResult();
+            string notes = newRenewal.getNotes();
+            decimal discountAmount = newRenewal.getDiscount();
+            decimal supportFee = newRenewal.getSupportFee();
+            decimal paymentFee = newRenewal.getPaymentFee();
+            decimal taxAmount = newRenewal.getTax();
 
             var invoice = new RenewalInvoice
             {
@@ -127,16 +83,13 @@ namespace LegacyRenewalApp
             };
 
             LegacyBillingGateway.SaveInvoice(invoice);
-
-            if (!string.IsNullOrWhiteSpace(customer.Email))
-            {
-                string subject = "Subscription renewal invoice";
-                string body =
-                    $"Hello {customer.FullName}, your renewal for plan {normalizedPlanCode} " +
-                    $"has been prepared. Final amount: {invoice.FinalAmount:F2}.";
-
-                LegacyBillingGateway.SendEmail(customer.Email, subject, body);
-            }
+            Sender output = new EmailSender(
+                customer.Email,
+                "Subscription renewal invoice",
+                $"Hello {customer.FullName}, your renewal for plan {normalizedPlanCode} " +
+                    $"has been prepared. Final amount: {invoice.FinalAmount:F2}."
+                );
+            output.send();
 
             return invoice;
         }

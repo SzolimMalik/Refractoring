@@ -17,3 +17,10 @@ public class ENTERPRISE : SupportFeeType {
         return 700m;
     }
 }
+public class DEFAULT : SupportFeeType
+{
+    public decimal getSupportFee()
+    {
+        return 0m;
+    }
+}

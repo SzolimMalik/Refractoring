@@ -4,7 +4,7 @@ using System.Threading;
 
 namespace LegacyRenewalApp
 {
-    public class SubscriptionPlanRepository
+    public class SubscriptionPlanRepository : RepoInterface
     {
         public static readonly Dictionary<string, SubscriptionPlan> Database = new Dictionary<string, SubscriptionPlan>
         {
@@ -25,6 +25,11 @@ namespace LegacyRenewalApp
             }
 
             throw new ArgumentException($"Plan with code {code} does not exist");
+        }
+        public Object GetItem(string elem)
+        {
+            SubscriptionPlan sub = GetByCode(elem);
+            return sub;
         }
     }
 }

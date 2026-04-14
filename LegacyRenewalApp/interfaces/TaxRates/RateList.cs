@@ -23,3 +23,10 @@ public class Nor : TaxRates {
         return 0.25m;
     }
 }
+public class Unknown : TaxRates
+{
+    public decimal getRate()
+    {
+        return 0m;
+    }
+}

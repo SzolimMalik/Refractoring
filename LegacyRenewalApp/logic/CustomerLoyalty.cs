@@ -1,18 +1,22 @@
 using System;
 
-public class CustomerLoyalDisc
+public class CustomerLoyalDisc : DecisionMaker
 {
-    public IDiscountStrategy GetCustomerStrategy(int years)
+    IDiscountStrategy strat;
+    public CustomerLoyalDisc(int years)
     {
-
-            if (years >= 5)
+        if (years >= 5)
             {
-                return new LongLoyalDiscount();
+                strat = new LongLoyalDiscount();
             }
             else if (years >= 2)
             {
-                return new BasicLoyalDiscount();
+                strat = new BasicLoyalDiscount();
             }
-            return new NoDiscount();
+            strat = new NoDiscount();
+    }
+    public IDiscountStrategy MakeDecision()
+    {
+        return strat;
     }
 }

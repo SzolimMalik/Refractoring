@@ -4,7 +4,7 @@ using System.Threading;
 
 namespace LegacyRenewalApp
 {
-    public class CustomerRepository
+    public class CustomerRepository : RepoInterface
     {
         public static readonly Dictionary<int, Customer> Database = new Dictionary<int, Customer>
         {
@@ -26,6 +26,11 @@ namespace LegacyRenewalApp
             }
 
             throw new ArgumentException($"Customer with id {customerId} does not exist");
+        }
+        public Object GetItem(string elem)
+        {
+            Customer cust = GetById(int.Parse(elem));
+            return cust;
         }
     }
 }
